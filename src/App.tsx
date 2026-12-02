@@ -14,6 +14,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import NeuronScene from "./NeuronScene";
+import SignalLab from "./SignalLab";
 import { neuronParts, type PartId } from "./anatomy";
 
 function AnatomyDiagram({ selectedPart }: { selectedPart: PartId }) {
@@ -45,6 +46,7 @@ function AnatomyDiagram({ selectedPart }: { selectedPart: PartId }) {
 
 export default function App() {
   const [selectedPart, setSelectedPart] = useState<PartId>("soma");
+  const [membraneVoltage, setMembraneVoltage] = useState(-65);
   const [viewMode, setViewMode] = useState<"3D" | "2D">("3D");
   const [showAbout, setShowAbout] = useState(false);
   const closeAboutRef = useRef<HTMLButtonElement>(null);
@@ -112,7 +114,7 @@ export default function App() {
             <div className="stage-glow stage-glow-violet" />
             <div className="stage-vignette" />
             <div className="scene-render">
-              <NeuronScene selectedPart={selectedPart} onSelectPart={setSelectedPart} />
+              <NeuronScene selectedPart={selectedPart} voltage={membraneVoltage} onSelectPart={setSelectedPart} />
             </div>
             <div className="schematic-layer">
               <AnatomyDiagram selectedPart={selectedPart} />
@@ -177,10 +179,12 @@ export default function App() {
 
           <div className="model-note">
             <AudioLines size={14} />
-            <span><b>Learning model</b> — Shape is illustrative. No electrical activity is simulated yet.</span>
+            <span><b>Model boundary</b> — The signal lab models one membrane patch; it does not propagate down the axon.</span>
           </div>
         </aside>
       </section>
+
+      <SignalLab onVoltageChange={setMembraneVoltage} />
 
       <footer className="page-footer">
         <div><span className="footer-logo">N</span> NEURONSIM <span className="footer-divider">/</span> AN INTERACTIVE LEARNING PROTOTYPE</div>
@@ -194,8 +198,8 @@ export default function App() {
             <button ref={closeAboutRef} className="icon-button dialog-close" onClick={() => setShowAbout(false)} aria-label="Close about dialog">×</button>
             <span className="eyebrow-small">NEURONSIM · BUILD 0.1</span>
             <h2 id="about-title">A model to explore, not a measurement.</h2>
-            <p>This first milestone is an interactive anatomy illustration. Its branching geometry is synthetic, dimensions are not to scale, and it does not simulate electrical activity.</p>
-            <p>The next step is to use a documented morphology and build a validated single-neuron signal model.</p>
+            <p>This milestone combines synthetic, not-to-scale anatomy with a stochastic Hodgkin–Huxley membrane-patch simulation. The voltage is visualized at the soma but is not propagated through the axon.</p>
+            <p>The next step is to add documented morphology and validate a spatially distributed model.</p>
           </section>
         </div>
       )}

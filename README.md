@@ -1,8 +1,8 @@
 # NeuronSim
 
-NeuronSim is an interactive neuron explorer. The first prototype lets you
-inspect a labeled, illustrative neuron in 3D, select its main structures, and
-switch to a simple schematic view.
+NeuronSim is an interactive neuron explorer. The prototype lets you inspect a
+labeled, illustrative neuron in 3D, select its main structures, switch to a
+schematic view, and run a stochastic single-compartment membrane simulation.
 
 ## Is it feasible?
 
@@ -13,10 +13,11 @@ a much larger undertaking. The key is to separate what is *shown* from what is
 a deliberately small, documented model.
 
 Start with one neuron and a morphology made of connected compartments. The
-current prototype establishes the visual exploration layer first; it does not
-yet simulate electrical activity. Add biological detail only when it can be
-validated and explained. Treat visual detail as illustrative unless it is
-backed by data.
+current prototype separates an illustrative visual model from a documented
+single-compartment electrical model; it does not yet simulate signal
+propagation through the illustrated axon. Add biological detail only when it
+can be validated and explained. Treat visual detail as illustrative unless it
+is backed by data.
 
 ## Initial goals
 
@@ -60,10 +61,13 @@ npm run dev
 
 Open the local URL printed by Vite. Drag the model to orbit, scroll or use the
 buttons to zoom, select a structure in the guide or on the model, and switch
-between 3D and schematic views. Reset restores the initial camera.
+between 3D and schematic views. In the signal lab, play the voltage trace,
+change the stimulus or effective patch area, and run repeatable seeded trials.
+The math panel shows live gate-transition rates and probabilities.
 
 ```sh
 npm run build
+npm test
 ```
 
 The production build is written to `dist/`.
@@ -79,13 +83,16 @@ The production build is written to `dist/`.
 - Represent it as connected sections/compartments with positions, diameters,
   and anatomical labels.
 
-### 2. Add a first electrical simulation
-
-- Define a clear baseline, such as a passive cable model or a small
-  Hodgkin–Huxley-style model for a single compartment.
-- Add an input-current control and plot membrane voltage over time.
-- Show activity in the 3D view using a color/brightness scale, with a legend.
-- Make runs repeatable and provide pause, step, reset, and parameter controls.
+### 2. Add a first electrical simulation — in progress
+- [x] Define a documented Hodgkin–Huxley single-compartment model with
+  stochastic ion-channel gates.
+- [x] Add an input-current control, voltage trace, playback, and scrubber.
+- [x] Visualize the membrane voltage on the soma and expose live channel
+  counts, currents, rates, and gate-transition probabilities.
+- [x] Make trials repeatable through displayed random seeds and configurable
+  channel counts.
+- [ ] Add further validation against published reference traces and refine
+  experiment controls.
 
 ### 3. Propagate activity through one neuron
 
@@ -124,6 +131,24 @@ The production build is written to `dist/`.
   compartments. Increasing either has different costs and implications.
 - **Units and provenance:** Record units, parameter sources, assumptions, and
   applicable licenses alongside morphology and model data.
+
+## Current simulation scope
+
+The signal lab uses a classic Hodgkin–Huxley membrane patch with
+voltage-dependent sodium activation/inactivation and potassium activation
+gates. Each gate switches stochastically with transition probabilities
+`1 - exp(-rate × Δt)`; channel conductance depends on the sampled open-channel
+count. A fixed-seed pseudorandom generator makes a trial reproducible. The
+current model uses a 0.01 ms Euler time step and a brief current pulse, with
+live voltage and ionic-current traces.
+
+This is a teaching model, not a reconstruction of the displayed morphology.
+The effective patch-area control scales channel counts and capacitance
+together while holding maximum conductance density constant. Its channel
+density is illustrative and is not fitted to the displayed cell. Voltage
+colors the soma to show the modeled membrane state; it is **not** a propagating
+action potential. Spatial cable propagation, synapses, and neuron-specific
+channel distributions remain future work.
 
 ## Initial success criteria
 

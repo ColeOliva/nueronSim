@@ -6,8 +6,12 @@ import type { PartId } from "./anatomy";
 
 type NeuronSceneProps = {
   selectedPart: PartId;
+  voltage: number;
   onSelectPart: (part: PartId) => void;
 };
+
+const restingSomaColor = new THREE.Color("#f5b96e");
+const activeSomaColor = new THREE.Color("#ff7596");
 
 const colors: Record<PartId, string> = {
   dendrites: "#64d7c5",
@@ -142,6 +146,7 @@ function createNeuron(scene: THREE.Scene) {
   const soma = new THREE.Mesh(new THREE.IcosahedronGeometry(0.86, 5), somaMaterial);
   soma.scale.set(1, 0.92, 0.78);
   soma.userData.partId = "soma";
+  soma.userData.isVoltageDriven = true;
   soma.castShadow = true;
   somaGroup.add(soma);
 
@@ -286,7 +291,7 @@ function createNeuron(scene: THREE.Scene) {
   return { neuron, dispose };
 }
 
-export default function NeuronScene({ selectedPart, onSelectPart }: NeuronSceneProps) {
+export default function NeuronScene({ selectedPart, voltage, onSelectPart }: NeuronSceneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef(onSelectPart);
   selectRef.current = onSelectPart;
@@ -432,6 +437,7 @@ export default function NeuronScene({ selectedPart, onSelectPart }: NeuronSceneP
       if (!(object instanceof THREE.Mesh)) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const active = object.userData.partId === selectedPart;
+      if (object.userData.isVoltageDriven) return;
       for (const material of materials) {
         if (material instanceof THREE.MeshStandardMaterial) {
           material.emissiveIntensity = active
@@ -441,6 +447,21 @@ export default function NeuronScene({ selectedPart, onSelectPart }: NeuronSceneP
       }
     });
   }, [selectedPart]);
+
+  useEffect(() => {
+    const state = sceneState.current;
+    if (!state) return;
+    const activity = THREE.MathUtils.clamp((voltage + 65) / 95, 0, 1);
+    state.neuron.traverse((object) => {
+      if (!object.userData.isVoltageDriven || !(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+        material.emissive.copy(restingSomaColor).lerp(activeSomaColor, activity);
+        material.emissiveIntensity = 0.055 + activity * 1.4 + (selectedPart === "soma" ? 0.18 : 0);
+      }
+    });
+  }, [selectedPart, voltage]);
 
   return <div className="scene-host" ref={containerRef} />;
 }
