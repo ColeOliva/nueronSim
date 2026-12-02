@@ -44,6 +44,34 @@ function AnatomyDiagram({ selectedPart }: { selectedPart: PartId }) {
   );
 }
 
+function StructureDetailDiagram({ selectedPart }: { selectedPart: PartId }) {
+  if (selectedPart === "terminals") {
+    return (
+      <svg className="structure-detail-diagram" viewBox="0 0 260 104" role="img" aria-label="Diagram of an axon terminal and synaptic cleft">
+        <path className="detail-axon" d="M12 52 H112 C126 52 128 28 148 28 C169 28 171 76 148 76 C131 76 128 52 112 52" />
+        <path className="detail-terminal" d="M149 29 C171 21 191 31 193 51 C195 71 174 82 153 75" />
+        <circle className="detail-vesicle" cx="162" cy="42" r="4" /><circle className="detail-vesicle" cx="176" cy="49" r="4" /><circle className="detail-vesicle" cx="163" cy="62" r="4" />
+        <path className="detail-cleft" d="M199 30 V74" />
+        <path className="detail-postsynaptic" d="M215 28 V76 M222 32 V72 M229 36 V68" />
+        <text x="12" y="18">AXON</text><text x="143" y="14">BOUTON</text><text x="189" y="92">CLEFT</text><text x="217" y="18">NEXT CELL</text>
+      </svg>
+    );
+  }
+  if (selectedPart === "axon" || selectedPart === "myelin") {
+    return (
+      <svg className="structure-detail-diagram" viewBox="0 0 260 104" role="img" aria-label="Diagram of an axon with myelin sheath and exposed nodes">
+        <path className="detail-axon-core" d="M12 58 H248" />
+        <rect className="detail-myelin" x="48" y="42" width="56" height="32" rx="14" />
+        <rect className="detail-myelin" x="120" y="42" width="56" height="32" rx="14" />
+        <rect className="detail-myelin" x="192" y="42" width="43" height="32" rx="14" />
+        <path className="detail-signal" d="M14 58 H46 M106 58 H118 M178 58 H190 M237 58 H248" />
+        <text x="12" y="21">ACTION POTENTIAL</text><text x="64" y="92">MYELIN</text><text x="105" y="35">NODE</text><text x="195" y="92">AXON</text>
+      </svg>
+    );
+  }
+  return null;
+}
+
 export default function App() {
   const [selectedPart, setSelectedPart] = useState<PartId>("soma");
   const [membraneVoltage, setMembraneVoltage] = useState(-65);
@@ -67,7 +95,7 @@ export default function App() {
   }, [showAbout]);
 
   const adjustZoom = (amount: number) => {
-    window.dispatchEvent(new CustomEvent("neuronsim:zoom", { detail: amount }));
+    window.dispatchEvent(new CustomEvent("neuronsim:zoom", { detail: { instanceId: "anatomy", amount } }));
   };
 
   return (
@@ -114,7 +142,7 @@ export default function App() {
             <div className="stage-glow stage-glow-violet" />
             <div className="stage-vignette" />
             <div className="scene-render">
-              <NeuronScene selectedPart={selectedPart} voltage={membraneVoltage} onSelectPart={setSelectedPart} />
+              <NeuronScene instanceId="anatomy" selectedPart={selectedPart} voltage={membraneVoltage} onSelectPart={setSelectedPart} />
             </div>
             <div className="schematic-layer">
               <AnatomyDiagram selectedPart={selectedPart} />
@@ -126,7 +154,7 @@ export default function App() {
               <button className="icon-button" onClick={() => adjustZoom(-2)} aria-label="Zoom out" title="Zoom out"><ZoomOut size={15} /></button>
               <button className="icon-button" onClick={() => adjustZoom(2)} aria-label="Zoom in" title="Zoom in"><ZoomIn size={15} /></button>
               <span className="tool-separator" />
-              <button className="icon-button" onClick={() => window.dispatchEvent(new Event("neuronsim:reset"))} aria-label="Reset camera" title="Reset camera"><RotateCcw size={14} /></button>
+              <button className="icon-button" onClick={() => window.dispatchEvent(new CustomEvent("neuronsim:reset", { detail: { instanceId: "anatomy" } }))} aria-label="Reset camera" title="Reset camera"><RotateCcw size={14} /></button>
             </div>
             <div className="drag-hint"><MousePointer2 size={13} /> DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM</div>
             <div className="scene-caption" style={{ "--caption-color": selected.color } as CSSProperties}><span className="caption-dot" /> {selected.location}</div>
@@ -168,6 +196,7 @@ export default function App() {
             </div>
             <h3>{selected.name}</h3>
             <p>{selected.description}</p>
+            <StructureDetailDiagram selectedPart={selectedPart} />
             <div className="detail-location"><Focus size={13} /><span>{selected.location}</span></div>
           </div>
 
@@ -179,7 +208,7 @@ export default function App() {
 
           <div className="model-note">
             <AudioLines size={14} />
-            <span><b>Model boundary</b> — The signal lab models one membrane patch; it does not propagate down the axon.</span>
+            <span><b>Model boundary</b> — The probability panel models one stochastic membrane patch; propagation is shown separately in a deterministic 40-compartment cable.</span>
           </div>
         </aside>
       </section>
@@ -198,8 +227,8 @@ export default function App() {
             <button ref={closeAboutRef} className="icon-button dialog-close" onClick={() => setShowAbout(false)} aria-label="Close about dialog">×</button>
             <span className="eyebrow-small">NEURONSIM · BUILD 0.1</span>
             <h2 id="about-title">A model to explore, not a measurement.</h2>
-            <p>This milestone combines synthetic, not-to-scale anatomy with a stochastic Hodgkin–Huxley membrane-patch simulation. The voltage is visualized at the soma but is not propagated through the axon.</p>
-            <p>The next step is to add documented morphology and validate a spatially distributed model.</p>
+            <p>This milestone combines synthetic, not-to-scale anatomy with a stochastic Hodgkin–Huxley membrane patch and a separate deterministic 40-compartment axon cable. The playback timeline drives the cable's 3D voltage colors.</p>
+            <p>The cable is a teaching model with illustrative coupling and geometry, not a reconstruction fitted to a specific neuron. Synapses and cell-specific channel distributions are not yet modeled.</p>
           </section>
         </div>
       )}

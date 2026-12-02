@@ -2,7 +2,8 @@
 
 NeuronSim is an interactive neuron explorer. The prototype lets you inspect a
 labeled, illustrative neuron in 3D, select its main structures, switch to a
-schematic view, and run a stochastic single-compartment membrane simulation.
+schematic view, and compare a stochastic membrane patch with a propagating
+multi-compartment axon simulation.
 
 ## Is it feasible?
 
@@ -13,11 +14,12 @@ a much larger undertaking. The key is to separate what is *shown* from what is
 a deliberately small, documented model.
 
 Start with one neuron and a morphology made of connected compartments. The
-current prototype separates an illustrative visual model from a documented
-single-compartment electrical model; it does not yet simulate signal
-propagation through the illustrated axon. Add biological detail only when it
-can be validated and explained. Treat visual detail as illustrative unless it
-is backed by data.
+current prototype separates illustrative anatomy from two documented
+electrical models: a stochastic single-compartment membrane patch and a
+deterministic, 40-compartment axon cable. The cable activity is shown on a
+second 3D view and shares the signal lab's playback timeline. Add biological
+detail only when it can be validated and explained. Treat visual detail as
+illustrative unless it is backed by data.
 
 ## Initial goals
 
@@ -61,9 +63,13 @@ npm run dev
 
 Open the local URL printed by Vite. Drag the model to orbit, scroll or use the
 buttons to zoom, select a structure in the guide or on the model, and switch
-between 3D and schematic views. In the signal lab, play the voltage trace,
-change the stimulus or effective patch area, and run repeatable seeded trials.
-The math panel shows live gate-transition rates and probabilities.
+between 3D and schematic views. Selecting an anatomy structure focuses the
+camera; axon, myelin, and terminal selections also show close-up schematics.
+In the signal lab, play or scrub the shared timeline to compare the stochastic
+patch trace with voltage travelling through the 3D axon cable. Change the
+stimulus or effective patch area and run repeatable seeded patch trials. The
+math panel shows live gate-transition rates and probabilities for the
+stochastic patch.
 
 ```sh
 npm run build
@@ -94,11 +100,14 @@ The production build is written to `dist/`.
 - [ ] Add further validation against published reference traces and refine
   experiment controls.
 
-### 3. Propagate activity through one neuron
+### 3. Propagate activity through one neuron — in progress
 
-- Divide the morphology into electrically coupled compartments.
-- Propagate voltage through the compartment graph using a documented
-  multi-compartment model.
+- [x] Add a deterministic Hodgkin–Huxley cable with 40 electrically coupled
+  axon compartments and a localized input pulse.
+- [x] Synchronize cable playback with the patch trace and show propagation in
+  a separate 3D view with voltage-colored axon segments.
+- [x] Add an axon-soma voltage trace beside the stochastic patch trace.
+- [ ] Couple the simulated compartments to a documented neuron morphology.
 - Check numerical behavior against small, known reference cases before adding
   more channels or detail.
 - Expose model parameters and explain how changing them affects the result.
@@ -134,21 +143,29 @@ The production build is written to `dist/`.
 
 ## Current simulation scope
 
-The signal lab uses a classic Hodgkin–Huxley membrane patch with
-voltage-dependent sodium activation/inactivation and potassium activation
-gates. Each gate switches stochastically with transition probabilities
-`1 - exp(-rate × Δt)`; channel conductance depends on the sampled open-channel
-count. A fixed-seed pseudorandom generator makes a trial reproducible. The
-current model uses a 0.01 ms Euler time step and a brief current pulse, with
-live voltage and ionic-current traces.
+The signal lab juxtaposes two different models on one timeline:
 
-This is a teaching model, not a reconstruction of the displayed morphology.
-The effective patch-area control scales channel counts and capacitance
-together while holding maximum conductance density constant. Its channel
-density is illustrative and is not fitted to the displayed cell. Voltage
-colors the soma to show the modeled membrane state; it is **not** a propagating
-action potential. Spatial cable propagation, synapses, and neuron-specific
-channel distributions remain future work.
+- **Stochastic membrane patch:** a classic single-compartment
+  Hodgkin–Huxley model with voltage-dependent sodium activation/inactivation
+  and potassium activation gates. Gates switch with probabilities
+  `1 - exp(-rate × Δt)`; channel conductance depends on sampled open-channel
+  counts. A fixed-seed pseudorandom generator makes each patch trial
+  reproducible. The effective patch-area control scales channel counts and
+  capacitance together while holding maximum conductance density constant.
+- **Deterministic axon cable:** 40 coupled Hodgkin–Huxley compartments
+  integrated with explicit Euler steps (`Δt = 0.01 ms`) over 40 ms. A brief
+  input is applied to the first compartment from 5 to 7 ms, and an axial
+  axial coupling coefficient of 5 mS/cm² links neighboring membrane
+  voltages. This model has no stochastic channel noise; it demonstrates
+  spatial propagation, not cell-specific physiology.
+
+The shared timeline compares the stochastic patch voltage with the cable's
+soma voltage and colors the second 3D neuron's axon segments from the cable
+voltage profile. Geometry, coupling, and channel density are illustrative;
+the cable is not fitted to the displayed synthetic morphology. Synapses,
+myelinated conduction physics, and neuron-specific channel distributions are
+not modeled. The original 3D anatomy remains a teaching illustration, not a
+reconstruction of the electrical model.
 
 ## Initial success criteria
 
@@ -156,7 +173,8 @@ channel distributions remain future work.
 - The view remains navigable when zoomed in or out, and selecting a structure
   gives a useful explanation.
 - A user can run and repeat a basic stimulus experiment and see its voltage
-  trace and corresponding visual activity.
+  trace, inspect patch-channel probabilities, and follow a propagated cable
+  signal on the synchronized timeline.
 - Model assumptions and limitations are discoverable, and core simulation
   behavior has focused validation tests.
 

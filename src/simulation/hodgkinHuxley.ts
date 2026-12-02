@@ -47,7 +47,7 @@ const POTASSIUM_REVERSAL = -77;
 const LEAK_REVERSAL = -54.4;
 const LEAK_CONDUCTANCE = 0.3;
 const PULSE_START = 5;
-const PULSE_END = 6;
+const PULSE_END = 7;
 
 function vtrap(value: number, scale: number) {
   if (Math.abs(value) < 1e-6) return scale;
@@ -70,6 +70,11 @@ function gateRates(voltage: number) {
       beta: 0.125 * Math.exp(-relativeVoltage / 80),
     },
   };
+}
+
+export function getHhGateRates(voltage: number) {
+  if (!Number.isFinite(voltage)) throw new RangeError("Voltage must be finite.");
+  return gateRates(voltage);
 }
 
 export function getGateTransitions(voltage: number, dt: number): GateTransition[] {

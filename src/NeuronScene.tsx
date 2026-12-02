@@ -3,15 +3,20 @@ import * as THREE from "three";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { PartId } from "./anatomy";
+import { AXON_COMPARTMENTS } from "./simulation/axonCable";
 
 type NeuronSceneProps = {
+  instanceId: "anatomy" | "propagation";
   selectedPart: PartId;
   voltage: number;
+  signalVoltages?: Float32Array;
   onSelectPart: (part: PartId) => void;
 };
 
 const restingSomaColor = new THREE.Color("#f5b96e");
 const activeSomaColor = new THREE.Color("#ff7596");
+const restingAxonColor = new THREE.Color("#405775");
+const activeAxonColor = new THREE.Color("#ffe18a");
 
 const colors: Record<PartId, string> = {
   dendrites: "#64d7c5",
@@ -194,10 +199,23 @@ function createNeuron(scene: THREE.Scene) {
     emissive: colors.axon,
     emissiveIntensity: 0.075,
   });
-  const axon = new THREE.Mesh(new THREE.TubeGeometry(axonCurve, 96, 0.095, 12, false), axonMaterial);
-  axon.userData.partId = "axon";
-  axon.castShadow = true;
-  neuron.add(axon);
+  for (let compartment = 0; compartment < AXON_COMPARTMENTS; compartment += 1) {
+    const startT = compartment / AXON_COMPARTMENTS;
+    const endT = (compartment + 1) / AXON_COMPARTMENTS;
+    const segmentCurve = new THREE.CatmullRomCurve3([
+      axonCurve.getPointAt(startT),
+      axonCurve.getPointAt((startT + endT) * 0.5),
+      axonCurve.getPointAt(endT),
+    ]);
+    const segment = new THREE.Mesh(
+      new THREE.TubeGeometry(segmentCurve, 6, 0.095, 12, false),
+      axonMaterial.clone(),
+    );
+    segment.userData.partId = "axon";
+    segment.userData.axonPosition = (startT + endT) * 0.5;
+    segment.castShadow = true;
+    neuron.add(segment);
+  }
 
   const myelinMaterial = new THREE.MeshPhysicalMaterial({
     color: colors.myelin,
@@ -223,6 +241,7 @@ function createNeuron(scene: THREE.Scene) {
     sheath.position.copy(center);
     sheath.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
     sheath.userData.partId = "myelin";
+    sheath.userData.axonPosition = (startT + endT) * 0.5;
     sheath.castShadow = true;
     neuron.add(sheath);
   }
@@ -253,6 +272,7 @@ function createNeuron(scene: THREE.Scene) {
       terminalMaterial.clone(),
     );
     mesh.userData.partId = "terminals";
+    mesh.userData.axonPosition = 1;
     neuron.add(mesh);
 
     const bouton = new THREE.Mesh(
@@ -261,6 +281,7 @@ function createNeuron(scene: THREE.Scene) {
     );
     bouton.position.copy(end);
     bouton.userData.partId = "terminals";
+    bouton.userData.axonPosition = 1;
     neuron.add(bouton);
   }
 
@@ -284,6 +305,7 @@ function createNeuron(scene: THREE.Scene) {
         materials.forEach((material) => material.dispose());
       }
     });
+    axonMaterial.dispose();
     myelinMaterial.dispose();
     terminalMaterial.dispose();
   };
@@ -291,11 +313,22 @@ function createNeuron(scene: THREE.Scene) {
   return { neuron, dispose };
 }
 
-export default function NeuronScene({ selectedPart, voltage, onSelectPart }: NeuronSceneProps) {
+export default function NeuronScene({
+  instanceId,
+  selectedPart,
+  voltage,
+  signalVoltages,
+  onSelectPart,
+}: NeuronSceneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef(onSelectPart);
   selectRef.current = onSelectPart;
-  const sceneState = useRef<{ scene: THREE.Scene; neuron: THREE.Group } | null>(null);
+  const sceneState = useRef<{
+    scene: THREE.Scene;
+    neuron: THREE.Group;
+    focusPart: (part: PartId) => void;
+  } | null>(null);
+  const lastFocusedPart = useRef<PartId>("soma");
 
   useEffect(() => {
     const container = containerRef.current;
@@ -340,8 +373,6 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
         }
       }
     });
-    sceneState.current = { scene, neuron };
-
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
@@ -350,24 +381,45 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
     controls.target.set(0.15, 0, 0);
     controls.update();
 
+    const focusPart = (part: PartId) => {
+      const targets: Record<PartId, { point: THREE.Vector3; distance: number }> = {
+        dendrites: { point: new THREE.Vector3(-3.5, 0.4, 0), distance: 14 },
+        soma: { point: new THREE.Vector3(0, 0, 0), distance: 14 },
+        axon: { point: new THREE.Vector3(4.5, -0.3, 0), distance: 12 },
+        myelin: { point: new THREE.Vector3(4.9, -0.3, 0), distance: 8 },
+        terminals: { point: new THREE.Vector3(8.7, -0.25, 0), distance: 9 },
+      };
+      const { point, distance } = targets[part];
+      const direction = camera.position.clone().sub(controls.target).normalize();
+      controls.target.copy(point);
+      camera.position.copy(point).addScaledVector(direction, distance);
+      controls.update();
+    };
+    sceneState.current = { scene, neuron, focusPart };
+
     const resetCamera = () => {
       camera.position.set(0, 1.2, 22.5);
       controls.target.set(0.15, 0, 0);
       controls.update();
     };
     const onZoom = (event: Event) => {
-      const amount = (event as CustomEvent<number>).detail;
+      const detail = (event as CustomEvent<{ instanceId: string; amount: number }>).detail;
+      if (detail.instanceId !== instanceId) return;
       const offset = camera.position.clone().sub(controls.target);
       const distance = THREE.MathUtils.clamp(
-        offset.length() - amount,
+        offset.length() - detail.amount,
         controls.minDistance,
         controls.maxDistance,
       );
       camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(distance));
       controls.update();
     };
+    const onReset = (event: Event) => {
+      const detail = (event as CustomEvent<{ instanceId: string }>).detail;
+      if (detail.instanceId === instanceId) resetCamera();
+    };
     window.addEventListener("neuronsim:zoom", onZoom);
-    window.addEventListener("neuronsim:reset", resetCamera);
+    window.addEventListener("neuronsim:reset", onReset);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -419,7 +471,7 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
       resizeObserver.disconnect();
       controls.dispose();
       window.removeEventListener("neuronsim:zoom", onZoom);
-      window.removeEventListener("neuronsim:reset", resetCamera);
+      window.removeEventListener("neuronsim:reset", onReset);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       dispose();
@@ -431,13 +483,19 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
   }, []);
 
   useEffect(() => {
+    if (lastFocusedPart.current === selectedPart) return;
+    lastFocusedPart.current = selectedPart;
+    sceneState.current?.focusPart(selectedPart);
+  }, [selectedPart]);
+
+  useEffect(() => {
     const state = sceneState.current;
     if (!state) return;
     state.neuron.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const active = object.userData.partId === selectedPart;
-      if (object.userData.isVoltageDriven) return;
+      if (object.userData.isVoltageDriven || signalVoltages && object.userData.axonPosition !== undefined) return;
       for (const material of materials) {
         if (material instanceof THREE.MeshStandardMaterial) {
           material.emissiveIntensity = active
@@ -446,7 +504,7 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
         }
       }
     });
-  }, [selectedPart]);
+  }, [selectedPart, signalVoltages]);
 
   useEffect(() => {
     const state = sceneState.current;
@@ -461,7 +519,30 @@ export default function NeuronScene({ selectedPart, voltage, onSelectPart }: Neu
         material.emissiveIntensity = 0.055 + activity * 1.4 + (selectedPart === "soma" ? 0.18 : 0);
       }
     });
-  }, [selectedPart, voltage]);
+  }, [selectedPart, signalVoltages, voltage]);
+
+  useEffect(() => {
+    if (!signalVoltages) return;
+    const state = sceneState.current;
+    if (!state) return;
+    state.neuron.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || object.userData.axonPosition === undefined) return;
+      const position = object.userData.axonPosition as number;
+      const compartment = Math.min(
+        signalVoltages.length - 1,
+        Math.floor(position * signalVoltages.length),
+      );
+      const membraneVoltage = signalVoltages[compartment];
+      const activity = THREE.MathUtils.clamp((membraneVoltage + 65) / 95, 0, 1);
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+        material.color.copy(restingAxonColor).lerp(activeAxonColor, activity);
+        material.emissive.copy(restingAxonColor).lerp(activeAxonColor, activity);
+        material.emissiveIntensity = 0.12 + activity * 2.2;
+      }
+    });
+  }, [signalVoltages]);
 
   return <div className="scene-host" ref={containerRef} />;
 }
