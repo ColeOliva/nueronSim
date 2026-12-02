@@ -7,7 +7,11 @@ import {
   type SimulationResult,
   type SimulationSample,
 } from "./simulation/hodgkinHuxley";
-import { simulateAxon, type CableResult, type CableSample } from "./simulation/axonCable";
+import {
+  simulateNeuronGroup,
+  type NetworkResult,
+  type NetworkSample,
+} from "./simulation/axonCable";
 import NeuronScene from "./NeuronScene";
 import type { PartId } from "./anatomy";
 
@@ -41,13 +45,13 @@ function formatNumber(value: number, decimals = 1) {
 
 function SignalChart({
   result,
-  cableResult,
+  networkResult,
   sample,
   frame,
   onFrameChange,
 }: {
   result: SimulationResult;
-  cableResult: CableResult;
+  networkResult: NetworkResult;
   sample: SimulationSample;
   frame: number;
   onFrameChange: (frame: number) => void;
@@ -67,16 +71,16 @@ function SignalChart({
     points.push(`L${xForTime(last.time).toFixed(2)},${yForVoltage(last.voltage).toFixed(2)}`);
     return points.join(" ");
   }, [result.samples, result.duration]);
-  const cablePath = useMemo(() => {
+  const networkPath = useMemo(() => {
     const points: string[] = [];
-    for (let index = 0; index < cableResult.samples.length; index += 4) {
-      const current = cableResult.samples[index];
-      points.push(`${index === 0 ? "M" : "L"}${xForTime(current.time).toFixed(2)},${yForVoltage(current.voltages[0]).toFixed(2)}`);
+    for (let index = 0; index < networkResult.samples.length; index += 4) {
+      const current = networkResult.samples[index];
+      points.push(`${index === 0 ? "M" : "L"}${xForTime(current.time).toFixed(2)},${yForVoltage(current.voltages[0][0]).toFixed(2)}`);
     }
-    const last = cableResult.samples[cableResult.samples.length - 1];
-    points.push(`L${xForTime(last.time)},${yForVoltage(last.voltages[0])}`);
+    const last = networkResult.samples[networkResult.samples.length - 1];
+    points.push(`L${xForTime(last.time)},${yForVoltage(last.voltages[0][0])}`);
     return points.join(" ");
-  }, [cableResult.samples, result.duration]);
+  }, [networkResult.samples, result.duration]);
 
   const currentX = xForTime(sample.time);
   const pulseStart = xForTime(5);
@@ -110,7 +114,7 @@ function SignalChart({
             </text>
           </g>
         ))}
-        {[0, 10, 20, 30, 40].map((time) => (
+        {[0, 10, 20, 30, 40, 50].map((time) => (
           <g key={time}>
             <line
               x1={xForTime(time)}
@@ -133,10 +137,10 @@ function SignalChart({
         />
         <text x={pulseStart + 3} y={CHART.top + 10} className="stimulus-label">I<tspan baselineShift="sub">stim</tspan></text>
         <path d={`${voltagePath} L${xForTime(result.duration)},${yForVoltage(CHART.minVoltage)} L${CHART.left},${yForVoltage(CHART.minVoltage)} Z`} fill="url(#voltage-fill)" />
-        <path d={cablePath} className="cable-voltage-path" />
+        <path d={networkPath} className="cable-voltage-path" />
         <path d={voltagePath} className="voltage-path" />
         <line x1={currentX} x2={currentX} y1={CHART.top} y2={CHART.height - CHART.bottom} className="chart-cursor" />
-        <circle cx={currentX} cy={yForVoltage(cableResult.samples[frame]?.voltages[0] ?? -65)} r="3" className="cable-cursor-dot" />
+        <circle cx={currentX} cy={yForVoltage(networkResult.samples[frame]?.voltages[0][0] ?? -65)} r="3" className="cable-cursor-dot" />
         <circle cx={currentX} cy={yForVoltage(sample.voltage)} r="4" className="chart-cursor-dot" />
         <text x="8" y="12" className="chart-unit-label">mV</text>
         <text x={CHART.width - 9} y={CHART.height - 8} textAnchor="end" className="chart-unit-label">ms</text>
@@ -180,12 +184,12 @@ export default function SignalLab({ onVoltageChange }: SignalLabProps) {
   const [seed, setSeed] = useState(INITIAL_OPTIONS.seed);
   const [trial, setTrial] = useState(1);
   const [result, setResult] = useState(() => simulateNeuron(INITIAL_OPTIONS));
-  const [cableResult, setCableResult] = useState(() => simulateAxon(INITIAL_OPTIONS.inputCurrent));
+  const [networkResult, setNetworkResult] = useState(() => simulateNeuronGroup(INITIAL_OPTIONS.inputCurrent));
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [showMath, setShowMath] = useState(true);
   const sample = result.samples[frame] ?? result.samples[0];
-  const cableSample: CableSample = cableResult.samples[frame] ?? cableResult.samples[0];
+  const networkSample: NetworkSample = networkResult.samples[frame] ?? networkResult.samples[0];
   const transitions = getGateTransitions(sample.voltage, result.dt);
   const parametersChanged =
     options.inputCurrent !== result.options.inputCurrent
@@ -212,7 +216,7 @@ export default function SignalLab({ onVoltageChange }: SignalLabProps) {
   const runTrial = () => {
     const nextSeed = seed + 1;
     setResult(simulateNeuron({ ...options, seed: nextSeed }));
-    setCableResult(simulateAxon(options.inputCurrent));
+    setNetworkResult(simulateNeuronGroup(options.inputCurrent));
     setSeed(nextSeed);
     setTrial((currentTrial) => currentTrial + 1);
     setFrame(0);
@@ -245,9 +249,9 @@ export default function SignalLab({ onVoltageChange }: SignalLabProps) {
     <section className="signal-lab" aria-labelledby="signal-lab-title">
       <header className="signal-lab-header">
         <div>
-          <span className="lab-eyebrow"><span /> ELECTRICAL ACTIVITY · PATCH + AXON CABLE</span>
-          <h2 id="signal-lab-title">Watch voltage travel through a neuron.</h2>
-          <p>Compare a stochastic membrane patch with a deterministic axon cable on one shared timeline.</p>
+          <span className="lab-eyebrow"><span /> ELECTRICAL ACTIVITY · PATCH + NETWORK</span>
+          <h2 id="signal-lab-title">Watch signals move between neurons.</h2>
+          <p>Compare a stochastic membrane patch with a connected, deterministic three-neuron circuit.</p>
         </div>
         <div className="trial-controls">
           <span className="trial-id">TRIAL {String(trial).padStart(2, "0")} <i /> SEED {result.seed}{parametersChanged && <><i /> PARAMS CHANGED</>}</span>
@@ -282,44 +286,64 @@ export default function SignalLab({ onVoltageChange }: SignalLabProps) {
             <div><span className="plot-overline">RESPONSE TRACE</span><h3>Membrane voltage <span>Vₘ</span></h3></div>
             <span className="trace-legend">
               <span><i className="patch-trace-key" /> PATCH · STOCHASTIC</span>
-              <span><i className="cable-trace-key" /> CABLE SOMA · DETERMINISTIC</span>
+              <span><i className="cable-trace-key" /> CELL A SOMA · NETWORK MODEL</span>
             </span>
           </div>
-          <SignalChart result={result} cableResult={cableResult} sample={sample} frame={frame} onFrameChange={(nextFrame) => {
+          <SignalChart result={result} networkResult={networkResult} sample={sample} frame={frame} onFrameChange={(nextFrame) => {
             setPlaying(false);
             setFrame(nextFrame);
           }} />
 
-          <section className="propagation-panel" aria-labelledby="propagation-title">
+          <section className="propagation-panel network-panel" aria-labelledby="propagation-title">
             <header className="propagation-heading">
-              <div><span>3D SIGNAL PROPAGATION</span><h3 id="propagation-title">Axon cable model</h3></div>
-              <span className="propagation-meta">{cableResult.compartments} COMPARTMENTS <i /> κ {cableResult.axialCoupling.toFixed(1)} mS/cm²</span>
+              <div><span>3D SIGNAL PROPAGATION</span><h3 id="propagation-title">Three-neuron circuit</h3></div>
+              <span className="propagation-meta">{networkResult.compartments} COMPARTMENTS / CELL <i /> κ {networkResult.axialCoupling.toFixed(1)}</span>
             </header>
-            <div className="propagation-stage">
+            <div className="propagation-stage network-stage">
               <div className="propagation-grid" />
               <NeuronScene
                 instanceId="propagation"
-                selectedPart="axon"
-                voltage={cableSample.voltages[0]}
-                signalVoltages={cableSample.voltages}
+                selectedPart="soma"
+                voltage={networkSample.voltages[0][0]}
+                networkVoltages={networkSample.voltages}
+                networkConnections={networkResult.connections}
+                networkSynapticConductances={networkSample.synapticConductances}
                 onSelectPart={ignoreSelection}
               />
-              <span className="propagation-source">INPUT · SOMA</span>
-              <span className="propagation-clock">{formatNumber(cableSample.time, 2)} ms</span>
+              <span className="propagation-source">INPUT · CELL A</span>
+              <span className="propagation-clock">{formatNumber(networkSample.time, 2)} ms</span>
+              <div className="network-cell-tags" aria-hidden="true">
+                <span>CELL A</span><span>CELL B</span><span>CELL C</span>
+              </div>
             </div>
-            <div className="propagation-key">
-              <span>REST · −65 mV</span><i /><span>DEPOLARIZED · +30 mV</span>
-            </div>
-            <div className="compartment-strip" role="img" aria-label="Membrane voltage by axon compartment">
-              {Array.from(cableSample.voltages, (voltage, compartment) => (
-                <span
-                  key={compartment}
-                  title={`Compartment ${compartment + 1}: ${formatNumber(voltage)} mV`}
-                  style={{ backgroundColor: signalColor(voltage) }}
-                />
+            <div className="network-cell-strips">
+              {networkSample.voltages.map((voltages, neuron) => (
+                <div className="network-cell-strip" key={neuron}>
+                  <span>CELL {String.fromCharCode(65 + neuron)}</span>
+                  <div className="compartment-strip" role="img" aria-label={`Cell ${String.fromCharCode(65 + neuron)} axon voltage by compartment`}>
+                    {Array.from(voltages, (membraneVoltage, compartment) => (
+                      <span
+                        key={compartment}
+                        title={`Cell ${String.fromCharCode(65 + neuron)}, compartment ${compartment + 1}: ${formatNumber(membraneVoltage)} mV`}
+                        style={{ backgroundColor: signalColor(membraneVoltage) }}
+                      />
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
-            <p className="propagation-note">Color follows voltage from soma to terminal. This cable uses deterministic HH gates and the same stimulus/time controls as the trace.</p>
+            <div className="network-synapse-readouts">
+              {networkResult.connections.map((connection, index) => (
+                <span
+                  className={`${connection.type} ${networkSample.synapticConductances[index] > 0.02 ? "active" : ""}`}
+                  key={`${connection.source}-${connection.target}-${connection.type}`}
+                >
+                  <i /> {String.fromCharCode(65 + connection.source)} → {String.fromCharCode(65 + connection.target)} {connection.type}
+                  <small>{formatNumber(networkSample.synapticConductances[index], 2)} mS/cm²</small>
+                </span>
+              ))}
+            </div>
+            <p className="propagation-note">Terminal spikes trigger delayed conductance synapses: A excites B, B excites C, and A inhibits C. Synapse current follows I<sub>syn</sub> = g<sub>syn</sub>(V − E<sub>syn</sub>); release is deterministic.</p>
           </section>
 
           <div className="current-row">

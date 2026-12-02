@@ -38,7 +38,7 @@ export type GateTransition = {
 };
 
 const DT = 0.01;
-const DURATION = 40;
+const DURATION = 50;
 const CAPACITANCE = 1;
 const MAX_SODIUM_CONDUCTANCE = 120;
 const MAX_POTASSIUM_CONDUCTANCE = 36;

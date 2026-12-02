@@ -3,7 +3,7 @@
 NeuronSim is an interactive neuron explorer. The prototype lets you inspect a
 labeled, illustrative neuron in 3D, select its main structures, switch to a
 schematic view, and compare a stochastic membrane patch with a propagating
-multi-compartment axon simulation.
+three-neuron network.
 
 ## Is it feasible?
 
@@ -14,12 +14,12 @@ a much larger undertaking. The key is to separate what is *shown* from what is
 a deliberately small, documented model.
 
 Start with one neuron and a morphology made of connected compartments. The
-current prototype separates illustrative anatomy from two documented
-electrical models: a stochastic single-compartment membrane patch and a
-deterministic, 40-compartment axon cable. The cable activity is shown on a
-second 3D view and shares the signal lab's playback timeline. Add biological
-detail only when it can be validated and explained. Treat visual detail as
-illustrative unless it is backed by data.
+current prototype separates illustrative anatomy from a stochastic membrane
+patch and a deterministic three-neuron network. Each network cell has a
+40-compartment Hodgkin–Huxley cable, and explicit synapses connect the cells.
+The network activity is shown in a second 3D view on the signal lab's shared
+playback timeline. Add biological detail only when it can be validated and
+explained. Treat visual detail as illustrative unless it is backed by data.
 
 ## Initial goals
 
@@ -66,10 +66,10 @@ buttons to zoom, select a structure in the guide or on the model, and switch
 between 3D and schematic views. Selecting an anatomy structure focuses the
 camera; axon, myelin, and terminal selections also show close-up schematics.
 In the signal lab, play or scrub the shared timeline to compare the stochastic
-patch trace with voltage travelling through the 3D axon cable. Change the
-stimulus or effective patch area and run repeatable seeded patch trials. The
-math panel shows live gate-transition rates and probabilities for the
-stochastic patch.
+patch trace with voltage travelling through the 3D three-neuron circuit.
+Change the stimulus or effective patch area and run repeatable seeded patch
+trials. The math panel shows live gate-transition rates and probabilities for
+the stochastic patch; network labels show synapse type and current conductance.
 
 ```sh
 npm run build
@@ -100,32 +100,34 @@ The production build is written to `dist/`.
 - [ ] Add further validation against published reference traces and refine
   experiment controls.
 
-### 3. Propagate activity through one neuron — in progress
+### 3. Propagate activity through and between neurons — in progress
 
 - [x] Add a deterministic Hodgkin–Huxley cable with 40 electrically coupled
   axon compartments and a localized input pulse.
 - [x] Synchronize cable playback with the patch trace and show propagation in
-  a separate 3D view with voltage-colored axon segments.
-- [x] Add an axon-soma voltage trace beside the stochastic patch trace.
+  3D with voltage-colored axon segments.
+- [x] Connect three cable neurons with delayed excitatory and inhibitory
+  conductance-based synapses.
+- [x] Show synapse type, conductance, and each cell's compartment voltages.
 - [ ] Couple the simulated compartments to a documented neuron morphology.
-- Check numerical behavior against small, known reference cases before adding
-  more channels or detail.
+- [ ] Validate cable and synapse parameters against reference cases and test
+  time-step convergence before adding more cells.
 - Expose model parameters and explain how changing them affects the result.
 
 ### 4. Improve biological detail and usability
 
-- Add optional channel types, synaptic input, and more realistic morphology
-  where there is data and a validation strategy.
+- Expand synaptic/channel types and add more realistic morphology where there
+  is data and a validation strategy.
 - Improve accessibility, performance, educational explanations, and
   presentation of model uncertainty.
 - Profile the simulation and rendering separately; simplify display geometry
   without silently changing simulation resolution.
 
-### 5. Consider networks only after the single-neuron foundation
+### 5. Scale networks only after the single-neuron foundation
 
 - Define what “scale” means for the next goal: number of neurons, compartments,
   model detail, or visual detail.
-- Add a small network with explicit connectivity and synaptic behavior.
+- Profile the three-neuron prototype and validate its synaptic interactions.
 - Measure performance and scientific fidelity before increasing network size.
 
 ## Key design decisions to make during implementation
@@ -143,7 +145,8 @@ The production build is written to `dist/`.
 
 ## Current simulation scope
 
-The signal lab juxtaposes two different models on one timeline:
+The signal lab juxtaposes a stochastic patch experiment with a deterministic
+three-neuron network on one timeline:
 
 - **Stochastic membrane patch:** a classic single-compartment
   Hodgkin–Huxley model with voltage-dependent sodium activation/inactivation
@@ -152,19 +155,25 @@ The signal lab juxtaposes two different models on one timeline:
   counts. A fixed-seed pseudorandom generator makes each patch trial
   reproducible. The effective patch-area control scales channel counts and
   capacitance together while holding maximum conductance density constant.
-- **Deterministic axon cable:** 40 coupled Hodgkin–Huxley compartments
-  integrated with explicit Euler steps (`Δt = 0.01 ms`) over 40 ms. A brief
-  input is applied to the first compartment from 5 to 7 ms, and an axial
-  axial coupling coefficient of 5 mS/cm² links neighboring membrane
-  voltages. This model has no stochastic channel noise; it demonstrates
-  spatial propagation, not cell-specific physiology.
+- **Deterministic network:** three 40-compartment Hodgkin–Huxley cables
+  integrated with explicit Euler steps (`Δt = 0.01 ms`) over 50 ms. A brief
+  input is applied to cell A from 5 to 7 ms. An effective axial coupling
+  coefficient (`κ = 5 mS/cm²`) links neighboring compartments; it is
+  illustrative, not derived from compartment dimensions or intracellular
+  resistivity. A terminal voltage crossing triggers a delayed synaptic
+  conductance: A excites B, B excites C, and A inhibits C. Excitatory
+  synapses use `E = 0 mV`, `g_peak = 0.5 mS/cm²`, a 0.5 ms delay, and a 2 ms
+  decay constant. The inhibitory synapse uses `E = −75 mV`,
+  `g_peak = 0.35 mS/cm²`, a 0.5 ms delay, and a 4 ms decay constant. Synaptic
+  current is `I_syn = g_syn(V − E_syn)`. Channel gating and synaptic release
+  are deterministic.
 
-The shared timeline compares the stochastic patch voltage with the cable's
-soma voltage and colors the second 3D neuron's axon segments from the cable
-voltage profile. Geometry, coupling, and channel density are illustrative;
-the cable is not fitted to the displayed synthetic morphology. Synapses,
-myelinated conduction physics, and neuron-specific channel distributions are
-not modeled. The original 3D anatomy remains a teaching illustration, not a
+The shared timeline compares the stochastic patch voltage with cell A's soma
+voltage and colors each network neuron's 3D axon from its voltage profile.
+Geometry, coupling, and channel density are illustrative; the network is not
+fitted to the displayed synthetic morphology. Myelinated conduction physics,
+stochastic synaptic release, and neuron-specific channel distributions are
+not modeled. The original anatomy remains a teaching illustration, not a
 reconstruction of the electrical model.
 
 ## Initial success criteria
@@ -172,9 +181,9 @@ reconstruction of the electrical model.
 - A user can identify the soma, dendrites, axon, and terminals in the 3D view.
 - The view remains navigable when zoomed in or out, and selecting a structure
   gives a useful explanation.
-- A user can run and repeat a basic stimulus experiment and see its voltage
-  trace, inspect patch-channel probabilities, and follow a propagated cable
-  signal on the synchronized timeline.
+- A user can run and repeat a stimulus experiment, inspect patch-channel
+  probabilities, and follow activity through connected neurons on the
+  synchronized timeline.
 - Model assumptions and limitations are discoverable, and core simulation
   behavior has focused validation tests.
 

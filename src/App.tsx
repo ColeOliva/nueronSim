@@ -208,7 +208,7 @@ export default function App() {
 
           <div className="model-note">
             <AudioLines size={14} />
-            <span><b>Model boundary</b> — The probability panel models one stochastic membrane patch; propagation is shown separately in a deterministic 40-compartment cable.</span>
+            <span><b>Model boundary</b> — Network cells use deterministic 40-compartment cables and simplified synapses; the probability panel remains a separate stochastic membrane patch.</span>
           </div>
         </aside>
       </section>
@@ -227,8 +227,8 @@ export default function App() {
             <button ref={closeAboutRef} className="icon-button dialog-close" onClick={() => setShowAbout(false)} aria-label="Close about dialog">×</button>
             <span className="eyebrow-small">NEURONSIM · BUILD 0.1</span>
             <h2 id="about-title">A model to explore, not a measurement.</h2>
-            <p>This milestone combines synthetic, not-to-scale anatomy with a stochastic Hodgkin–Huxley membrane patch and a separate deterministic 40-compartment axon cable. The playback timeline drives the cable's 3D voltage colors.</p>
-            <p>The cable is a teaching model with illustrative coupling and geometry, not a reconstruction fitted to a specific neuron. Synapses and cell-specific channel distributions are not yet modeled.</p>
+            <p>This milestone combines synthetic, not-to-scale anatomy with a stochastic Hodgkin–Huxley membrane patch and a deterministic three-neuron circuit. Each network cell has 40 coupled compartments, and delayed excitatory/inhibitory synapses carry activity between cells.</p>
+            <p>The network uses illustrative coupling and geometry, not a reconstruction fitted to a specific neuron. Synaptic release is deterministic; myelinated conduction physics and cell-specific channel distributions are not modeled.</p>
           </section>
         </div>
       )}

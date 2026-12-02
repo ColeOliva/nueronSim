@@ -36,7 +36,7 @@ describe("stochastic Hodgkin–Huxley membrane model", () => {
     const unstimulatedPeak = Math.max(...unstimulated.samples.map((sample) => sample.voltage));
 
     expect(stimulated.samples).toEqual(repeated.samples);
-    expect(stimulated.samples).toHaveLength(4001);
+    expect(stimulated.samples).toHaveLength(5001);
     expect(stimulated.samples[0].voltage).toBe(-65);
     expect(stimulatedPeak).toBeGreaterThan(0);
     expect(unstimulatedPeak).toBeLessThan(0);
